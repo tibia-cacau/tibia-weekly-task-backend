@@ -12,7 +12,7 @@ fi
 
 echo "Loading .env..."
 set -a
-source .env
+source <(tr -d '\r' < .env)
 set +a
 
 echo ""

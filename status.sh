@@ -1,32 +1,28 @@
 #!/bin/bash
-# Check Weekly Tasks Backend Status
+# Check Weekly Tasks Backend Status (by port: ps cannot see other SSH sessions here)
+
+cd "$(dirname "$0")"
+
+if [ -f .env ]; then
+    set -a
+    source <(tr -d '\r' < .env)
+    set +a
+fi
 
 echo "Weekly Tasks Backend - Status Check"
 echo "===================================="
 echo ""
 
-# Check if process is running
-if pgrep -f "java.*weekly-tasks-backend.*\.jar" > /dev/null; then
-    PID=$(pgrep -f "java.*weekly-tasks-backend.*\.jar")
-    echo "Status: ✓ RUNNING"
-    echo "PID: $PID"
-    
-    # Show process details
-    ps -p $PID -o pid,ppid,cmd,%mem,%cpu,etime
-    
-    echo ""
-    echo "Memory usage:"
-    ps -p $PID -o rss= | awk '{printf "  %.2f MB\n", $1/1024}'
-    
+if curl -s -o /dev/null -m 3 "http://127.0.0.1:${PORT:-8080}/"; then
+    echo "Status: ✓ RUNNING (answers on port ${PORT:-8080})"
 else
-    echo "Status: ✗ STOPPED"
+    echo "Status: ✗ STOPPED (nothing on port ${PORT:-8080})"
 fi
 
 echo ""
-echo "Recent logs (last 10 lines):"
+echo "Recent logs (last 10 lines of ~/logs/weekly-tasks-backend.log):"
 echo "----------------------------"
-if [ -f backend.log ]; then
-    tail -n 10 backend.log
-else
-    echo "No log file found (backend.log)"
-fi
+tail -n 10 "${LOG_FILE:-$HOME/logs/weekly-tasks-backend.log}" 2>/dev/null || echo "No log file yet"
+echo ""
+echo "Console (warnings/errors, backend.log):"
+tail -n 5 backend.log 2>/dev/null

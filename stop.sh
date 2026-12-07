@@ -1,38 +1,40 @@
 #!/bin/bash
 # Stop Weekly Tasks Backend
+#
+# The host runs each SSH session in its own process namespace: ps/kill cannot reach a
+# backend started from another session. stop.sh creates the stop file instead and
+# StopFileWatcher (in the app) shuts the backend down.
 
-echo "Stopping Weekly Tasks Backend..."
-
-# Navigate to script directory
 cd "$(dirname "$0")"
 
-# Find all running instances
-PIDS=$(ps aux | grep "[j]ava.*weekly-tasks-backend.*\.jar" | awk '{print $2}')
+if [ -f .env ]; then
+    set -a
+    source <(tr -d '\r' < .env)
+    set +a
+fi
 
-if [ -z "$PIDS" ]; then
-    echo "⚠ Backend is not running"
+PORT_URL="http://127.0.0.1:${PORT:-8080}/"
+STOP_FILE="${STOP_FILE:-backend.stop}"
+
+if ! curl -s -o /dev/null -m 3 "$PORT_URL"; then
+    echo "⚠ Backend is not running (nothing on port ${PORT:-8080})"
+    rm -f "$STOP_FILE"
     exit 0
 fi
 
-# Stop all instances
-for PID in $PIDS; do
-    echo "Stopping process $PID..."
-    kill $PID
-    
-    # Wait up to 10 seconds for graceful shutdown
-    for i in {1..10}; do
-        if ! ps -p $PID > /dev/null 2>&1; then
-            echo "✓ Process $PID stopped gracefully"
-            break
-        fi
-        sleep 1
-    done
-    
-    # Force kill if still running
-    if ps -p $PID > /dev/null 2>&1; then
-        echo "⚠ Force killing process $PID..."
-        kill -9 $PID
+echo "Stopping Weekly Tasks Backend..."
+: > "$STOP_FILE"  # no touch: keep to bash builtins on the host
+
+for ((attempt = 0; attempt < 30; attempt++)); do  # no seq: blocked on the host
+    if ! curl -s -o /dev/null -m 2 "$PORT_URL"; then
+        echo "✓ Backend stopped"
+        exit 0
     fi
+    sleep 1
 done
 
-echo "✓ Backend stopped successfully"
+echo "✗ Backend still answers after 30 s."
+echo "  If it was started before StopFileWatcher existed, it ignores the stop file:"
+echo "  ask KingHost support to end the java process of this account."
+rm -f "$STOP_FILE"
+exit 1

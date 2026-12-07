@@ -27,11 +27,11 @@ spring:
     jpa:
         hibernate:
             ddl-auto: update
-        show-sql: true
+        show-sql: ${JPA_SHOW_SQL:false}
         properties:
             hibernate:
                 dialect: org.hibernate.dialect.MySQL8Dialect
-                format_sql: true
+                format_sql: ${JPA_SHOW_SQL:false}
 
 server:
     port: ${PORT}
@@ -53,5 +53,16 @@ tibiadraptor:
 logging:
     level:
         root: INFO
-        com.tibia.weeklytasks: DEBUG
-        org.hibernate.SQL: DEBUG
+        com.tibia: ${APP_LOG_LEVEL:INFO}
+    file:
+        name: ${LOG_FILE:${user.home}/logs/weekly-tasks-backend.log}
+    logback:
+        rollingpolicy:
+            max-file-size: 10MB
+            max-history: 7
+            total-size-cap: 100MB
+    threshold:
+        console: ${LOG_CONSOLE_THRESHOLD:WARN}
+
+app:
+    stop-file: ${STOP_FILE:backend.stop}
